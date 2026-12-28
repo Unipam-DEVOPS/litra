@@ -1,0 +1,38 @@
+name: litra-prod
+services:
+  api:
+    image: litra-api:${LITRA_VERSION:-local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "false"
+      InternalHttp__AllowedNetworks: "${LITRA_NETWORKS:-10.0.1.0/24}"
+      ConnectionStrings__Litra: "Server=tcp:10.0.1.217,${LITRA_SQL_PORT:-1433};Database=Litra;User ID=litra_api;Encrypt=True;TrustServerCertificate=False;Persist Security Info=False;Connect Timeout=10;Application Name=Litra;"
+      Database__PasswordFile: /run/secrets/sql_password
+      Database__CertificateHostName: "${LITRA_SQL_CERT_NAME:-}"
+      Database__Initialize: "false"
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+    user: "${LITRA_UID:-1654}:${LITRA_GID:-1654}"
+    ports:
+      - "10.0.1.42:8181:8080/tcp"
+    secrets:
+      - sql_password
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+secrets:
+  sql_password:
+    file: ${LITRA_HOME:-/opt/docker/litra}/secrets/sql_password

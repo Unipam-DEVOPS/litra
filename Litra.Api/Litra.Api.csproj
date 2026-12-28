@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Litra.Contracts/Litra.Contracts.csproj" />
+    <ProjectReference Include="../litra/litra.csproj" />
+    <PackageReference Include="Dapper" Version="2.1.79" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.4" />
+    <EmbeddedResource Include="Sql/Schema.sql" LogicalName="Litra.Schema.sql" />
+  </ItemGroup>
+</Project>

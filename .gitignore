@@ -1,0 +1,17 @@
+bin/
+obj/
+.idea/
+.vs/
+*.user
+*.keystore
+*.jks
+*.pfx
+*.pem
+.env
+.env.*
+!.env.prod.example
+secrets/
+*.crt
+*.key
+appsettings.*.local.json
+artifacts/

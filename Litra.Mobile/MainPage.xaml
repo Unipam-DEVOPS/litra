@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Litra.Mobile.MainPage"
+             BackgroundColor="{StaticResource PageBackground}"
+             SafeAreaEdges="Container">
+    <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontFamily" Value="OpenSansRegular"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontAttributes" Value="Bold"/>
+            <Setter Property="FontSize" Value="20"/>
+        </Style>
+        <Style x:Key="SmallText" TargetType="Label">
+            <Setter Property="TextColor" Value="#62565A"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style x:Key="MenuButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="White"/>
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontFamily" Value="OpenSansSemibold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="MinimumHeightRequest" Value="50"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="BorderColor" Value="#E7DDDE"/>
+            <Setter Property="BorderWidth" Value="1"/>
+            <Setter Property="TextTransform" Value="None"/>
+        </Style>
+        <Style x:Key="TapTarget" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent"/>
+            <Setter Property="MinimumHeightRequest" Value="48"/>
+            <Setter Property="MinimumWidthRequest" Value="48"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderWidth" Value="0"/>
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="*,92">
+        <RefreshView x:Name="Refresh" RefreshColor="{StaticResource Primary}" Refreshing="OnRefresh">
+            <ScrollView x:Name="BodyScroll" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Padding="21,15,21,18" Spacing="15" MaximumWidthRequest="590"
+                                     HorizontalOptions="Fill">
+                    <Grid ColumnDefinitions="*,Auto,48" ColumnSpacing="7">
+                        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                            <Path WidthRequest="26" HeightRequest="34" Aspect="Uniform"
+                                  Fill="{StaticResource PrimaryBrush}" VerticalOptions="Center"
+                                  Data="M 13 0 C 10 5 1 14 0 20 C 5 17 10 20 14 21 C 19 23 23 21 26 18 C 24 11 17 5 13 0 Z M 0 22 C 6 19 10 22 14 23 C 19 25 23 23 26 20 C 26 38 0 38 0 22 Z" />
+                            <Label Text="Litra" FontSize="32" FontAttributes="Bold"
+                                   VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1"/>
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout x:Name="TankStatus" Grid.Column="1" Spacing="6"
+                                               VerticalOptions="Center" IsVisible="False">
+                            <BoxView x:Name="StatusDot" WidthRequest="10" HeightRequest="10" CornerRadius="5"
+                                     VerticalOptions="Center" />
+                            <Label x:Name="StatusText" FontSize="14" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+                        <Grid Grid.Column="2">
+                            <Path Stroke="{StaticResource PrimaryBrush}" StrokeThickness="2" StrokeLineCap="Round"
+                                  HorizontalOptions="Center" VerticalOptions="Center"
+                                  Data="M 21 10 A 9 9 0 1 0 20 16 M 21 4 L 21 10 L 15 10"/>
+                            <Button x:Name="Reload" SemanticProperties.Description="Aggiorna dati"
+                                    AutomationId="RefreshDashboard" Style="{StaticResource TapTarget}" Clicked="OnRefresh"/>
+                        </Grid>
+                    </Grid>
+
+                    <VerticalStackLayout x:Name="ErrorPanel" IsVisible="False" Spacing="14" Padding="0,32">
+                        <Label Text="Impossibile aggiornare i dati" Style="{StaticResource SectionTitle}"/>
+                        <Label x:Name="ErrorText"/>
+                        <Button Text="Riprova" Clicked="OnRefresh" Style="{StaticResource MenuButton}"/>
+                        <Button Text="Esci dall’account" Clicked="OnLogout" Style="{StaticResource MenuButton}"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="WelcomePanel" IsVisible="False" Spacing="16" Padding="0,20">
+                        <Label Text="Il tuo primo serbatoio" Style="{StaticResource SectionTitle}"/>
+                        <Label x:Name="WelcomeText"/>
+                        <Button x:Name="ConfigureTank" AutomationId="ConfigureFirstTank" Text="Configura serbatoio"
+                                BackgroundColor="{StaticResource Primary}" TextColor="White" Clicked="OnTanks"
+                                CornerRadius="18" MinimumHeightRequest="52"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="HomePanel" IsVisible="False" Spacing="13">
+                        <VerticalStackLayout Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label x:Name="TankTitle" FontSize="23" FontAttributes="Bold"
+                                       SemanticProperties.HeadingLevel="Level2" VerticalOptions="Center"/>
+                                <Button x:Name="SelectTank" Grid.Column="1" Text="Cambia"
+                                        Style="{StaticResource MenuButton}" Clicked="OnSelectTank"
+                                        Padding="12,4" TextColor="{StaticResource Primary}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="20,*" ColumnSpacing="6">
+                                <Path Data="M 1 18 L 13 18 M 3 18 L 3 3 Q 3 1 5 1 L 9 1 Q 11 1 11 3 L 11 18 M 3 8 L 11 8 M 11 10 L 13 10 Q 14 10 14 12 L 14 14 Q 14 16 16 16 Q 18 16 18 14 L 18 6 L 15 3"
+                                      Stroke="#493F43" StrokeThickness="1.5" StrokeLineCap="Round" VerticalOptions="Center"/>
+                                <Label Grid.Column="1" x:Name="FuelInfo" FontSize="15" TextColor="#493F43" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <Grid x:Name="TankPanel" HeightRequest="196" SizeChanged="OnTankSizeChanged">
+                            <GraphicsView x:Name="FuelCanvas" InputTransparent="True" />
+                            <VerticalStackLayout Spacing="0" HorizontalOptions="Center" VerticalOptions="Center"
+                                                 InputTransparent="True" Margin="40,0">
+                                <Label x:Name="FuelPercentage" Text="0%" FontSize="52"
+                                       FontAttributes="Bold" HorizontalTextAlignment="Center" MaxLines="1"/>
+                                <Label x:Name="FuelQuantity" FontSize="16" FontFamily="OpenSansSemibold"
+                                       HorizontalTextAlignment="Center"/>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label x:Name="PumpNotice" IsVisible="False" Style="{StaticResource SmallText}"/>
+
+                        <VerticalStackLayout x:Name="StatsSection" Spacing="12">
+                            <Label Text="Questo mese" SemanticProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitle}"/>
+                            <Grid ColumnDefinitions="*,1,*" ColumnSpacing="14">
+                                <VerticalStackLayout Spacing="2">
+                                    <HorizontalStackLayout Spacing="7">
+                                        <Grid WidthRequest="24" HeightRequest="24">
+                                            <BoxView Color="{StaticResource Withdrawal}" CornerRadius="12"/>
+                                            <Path Stroke="{StaticResource BlackBrush}" StrokeThickness="2"
+                                                  HorizontalOptions="Center" VerticalOptions="Center"
+                                                  Data="M 1 1 L 11 11 M 11 2 L 11 11 L 2 11" />
+                                        </Grid>
+                                        <Label Text="Prelevati" FontSize="14" VerticalOptions="Center"/>
+                                    </HorizontalStackLayout>
+                                    <Label x:Name="MonthlyWithdrawals" FontSize="23" FontAttributes="Bold"/>
+                                </VerticalStackLayout>
+                                <BoxView Grid.Column="1" WidthRequest="1" Color="#DCD3D4"/>
+                                <VerticalStackLayout Grid.Column="2" Spacing="2">
+                                    <HorizontalStackLayout Spacing="7">
+                                        <Grid WidthRequest="24" HeightRequest="24">
+                                            <BoxView Color="{StaticResource Deposit}" CornerRadius="12"/>
+                                            <Path Stroke="{StaticResource BlackBrush}" StrokeThickness="2"
+                                                  HorizontalOptions="Center" VerticalOptions="Center"
+                                                  Data="M 1 11 L 11 1 M 2 1 L 11 1 L 11 10"/>
+                                        </Grid>
+                                        <Label Text="Caricati" FontSize="14" VerticalOptions="Center"/>
+                                    </HorizontalStackLayout>
+                                    <Label x:Name="MonthlyDeposits" FontSize="23" FontAttributes="Bold"/>
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Label x:Name="MonthlyCost" Style="{StaticResource SmallText}"/>
+                            <Label Text="Prelievi ultimi 7 giorni" FontSize="17" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2"/>
+                            <Grid x:Name="WeekGraph" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="4"/>
+                        </VerticalStackLayout>
+                        <Button x:Name="History" AutomationId="OpenHistory" Style="{StaticResource MenuButton}"
+                                Clicked="OnHistory" Text="Storico movimenti"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="ProfilePanel" IsVisible="False" Spacing="12">
+                        <Label Text="Profilo" SemanticProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitle}"/>
+                        <Grid ColumnDefinitions="58,*" ColumnSpacing="14">
+                            <Grid HeightRequest="58" WidthRequest="58" VerticalOptions="Center">
+                                <BoxView CornerRadius="29" Color="#F1E2E6"/>
+                                <Label x:Name="Initials" TextColor="{StaticResource Primary}" FontAttributes="Bold"
+                                       FontSize="21" HorizontalOptions="Center" VerticalOptions="Center"/>
+                            </Grid>
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label x:Name="FullName" FontAttributes="Bold" FontSize="18"/>
+                                <Label x:Name="Email" Style="{StaticResource SmallText}"/>
+                                <Label x:Name="Role" TextColor="{StaticResource Primary}" FontFamily="OpenSansSemibold"/>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#E4D9DD" Margin="0,4"/>
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Veicolo assegnato" Style="{StaticResource SmallText}"/>
+                            <Label x:Name="AssignedVehicle" FontAttributes="Bold" FontSize="17"/>
+                            <Label x:Name="VehicleStats" Style="{StaticResource SmallText}"/>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Autorizzazioni" Style="{StaticResource SmallText}"/>
+                            <Label x:Name="Permissions"/>
+                        </VerticalStackLayout>
+                        <Button x:Name="ProfileHistory" Clicked="OnHistory" Style="{StaticResource MenuButton}"/>
+                        <VerticalStackLayout x:Name="Administration" Spacing="8" IsVisible="False">
+                            <Label Text="Amministrazione" FontAttributes="Bold" FontSize="18" Margin="0,10,0,2"
+                                   SemanticProperties.HeadingLevel="Level2"/>
+                            <Button Text="Gestisci utenti" Clicked="OnUsers" AutomationId="ManageUsers" Style="{StaticResource MenuButton}"/>
+                            <Button Text="Gestisci veicoli" Clicked="OnVehicles" AutomationId="ManageVehicles" Style="{StaticResource MenuButton}"/>
+                            <Button Text="Gestisci serbatoi" Clicked="OnTanks" AutomationId="ManageTanks" Style="{StaticResource MenuButton}"/>
+                        </VerticalStackLayout>
+                        <Label Text="Account" FontSize="18" FontAttributes="Bold" Margin="0,10,0,2"
+                               SemanticProperties.HeadingLevel="Level2"/>
+                        <Button Text="Cambia password" Clicked="OnPassword" Style="{StaticResource MenuButton}"/>
+                        <Button Text="Esci dall’account" Clicked="OnLogout" TextColor="{StaticResource Primary}"
+                                Style="{StaticResource MenuButton}"/>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </RefreshView>
+        <ActivityIndicator x:Name="Loading" Color="{StaticResource Primary}" VerticalOptions="Center"
+                           HorizontalOptions="Center" InputTransparent="True"/>
+
+        <!-- La barra resta ancorata anche quando il contenuto della pagina scorre. -->
+        <Grid x:Name="TabBar" Grid.Row="1" ColumnDefinitions="*,90,*" RowDefinitions="1,*"
+              Margin="0,20,0,0" BackgroundColor="White">
+            <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="#E7DFE0"/>
+            <Grid Grid.Row="1">
+                <VerticalStackLayout Spacing="4" VerticalOptions="Center" InputTransparent="True">
+                    <Path x:Name="HouseIcon" StrokeThickness="2" StrokeLineJoin="Round"
+                          Data="M 2 11 L 12 2 L 22 11 L 22 22 L 15 22 L 15 15 L 9 15 L 9 22 L 2 22 Z"
+                          HorizontalOptions="Center"/>
+                    <Label x:Name="HomeLabel" Text="Home" FontSize="13" HorizontalOptions="Center"/>
+                </VerticalStackLayout>
+                <Button Style="{StaticResource TapTarget}" Clicked="OnHome" SemanticProperties.Description="Home" AutomationId="GoHome"/>
+            </Grid>
+            <Grid Grid.Column="2" Grid.Row="1">
+                <VerticalStackLayout Spacing="4" VerticalOptions="Center" InputTransparent="True">
+                    <Path x:Name="UserIcon" StrokeThickness="2" StrokeLineJoin="Round" HorizontalOptions="Center"
+                          Data="M 12 2 A 5 5 0 1 1 11.99 2 Z M 2 22 C 2 10 22 10 22 22 Z"/>
+                    <Label x:Name="ProfileLabel" Text="Profilo" FontSize="13" HorizontalOptions="Center"/>
+                </VerticalStackLayout>
+                <Button Style="{StaticResource TapTarget}" Clicked="OnProfile" SemanticProperties.Description="Profilo" AutomationId="GoProfile"/>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="PumpMenu" Grid.RowSpan="2" IsVisible="False">
+            <Button BackgroundColor="#9B38202D" CornerRadius="0" Clicked="OnCloseMenu"
+                    SemanticProperties.Description="Chiudi menu"/>
+            <HorizontalStackLayout VerticalOptions="End" HorizontalOptions="Center" Margin="8,0,8,105" Spacing="10">
+                <Button x:Name="WithdrawalButton" Clicked="OnWithdraw" AutomationId="Withdraw"
+                        Text="Prelievo" BackgroundColor="{StaticResource Withdrawal}" CornerRadius="26"
+                        TextColor="{StaticResource TextPrimary}" FontSize="16" FontAttributes="Bold"
+                        MinimumWidthRequest="124" MinimumHeightRequest="54"/>
+                <Button x:Name="DepositButton" Clicked="OnDeposit" AutomationId="Deposit"
+                        Text="Carico" BackgroundColor="{StaticResource Deposit}" CornerRadius="26"
+                        TextColor="{StaticResource TextPrimary}" FontSize="16" FontAttributes="Bold"
+                        MinimumWidthRequest="124" MinimumHeightRequest="54"/>
+            </HorizontalStackLayout>
+        </Grid>
+        <Grid x:Name="Pump" Grid.Row="1" WidthRequest="74" HeightRequest="74" VerticalOptions="Start"
+              HorizontalOptions="Center" IsVisible="False">
+            <Grid.Shadow><Shadow Brush="Black" Offset="0,3" Radius="10" Opacity="0.16"/></Grid.Shadow>
+            <Button x:Name="PumpButton" SemanticProperties.Description="Registra movimento"
+                    Clicked="OnPump" AutomationId="OpenPump" BackgroundColor="{StaticResource Primary}"
+                    BorderColor="White" BorderWidth="4" CornerRadius="37"/>
+            <Path x:Name="PumpIcon" Stroke="{StaticResource WhiteBrush}" StrokeThickness="2.6"
+                  StrokeLineCap="Round" StrokeLineJoin="Round" InputTransparent="True"
+                  HorizontalOptions="Center" VerticalOptions="Center"
+                  Data="M 2 33 L 23 33 M 5 33 L 5 5 Q 5 2 8 2 L 18 2 Q 21 2 21 5 L 21 33 M 5 15 L 21 15 M 21 17 L 24 17 Q 26 17 26 20 L 26 26 Q 26 29 29 29 Q 32 29 32 26 L 32 11 L 26 5 M 29 8 L 29 12 L 32 12"/>
+            <Path x:Name="CloseIcon" Stroke="{StaticResource WhiteBrush}" StrokeThickness="3"
+                  StrokeLineCap="Round" Data="M 2 2 L 24 24 M 24 2 L 2 24"
+                  HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" InputTransparent="True"/>
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Android 6 non supporta regole per host. ApiClient impone l'unico indirizzo ammesso. -->
+    <bool name="litra_legacy_http">true</bool>
+</resources>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Il dominio condiviso non dipende dal vecchio avvio Mac Catalyst. -->
+    <Compile Include="Core/**/*.cs;Validation/**/*.cs;FuelTank.cs;FuelMovement.cs" />
+  </ItemGroup>
+</Project>

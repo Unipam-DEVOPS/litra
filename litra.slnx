@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="Litra.Contracts/Litra.Contracts.csproj" />
+  <Project Path="Litra.Api/Litra.Api.csproj" />
+  <Project Path="Litra.Mobile/Litra.Mobile.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="litra/litra.csproj">
+    <Deploy />
+  </Project>
+</Solution>

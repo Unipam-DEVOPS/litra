@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!deploy/healthcheck.sh
+!Litra.Api/*.cs
+!Litra.Api/Litra.Api.csproj
+!Litra.Api/Sql/Schema.sql
+!Litra.Contracts/*.cs
+!Litra.Contracts/Litra.Contracts.csproj
+!litra/litra.csproj
+!litra/FuelTank.cs
+!litra/FuelMovement.cs
+!litra/Core/**/*.cs
+!litra/Validation/**/*.cs
+**/bin
+**/obj
+**/.env*
+**/secrets

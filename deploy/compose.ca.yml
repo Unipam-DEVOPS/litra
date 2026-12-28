@@ -1,0 +1,10 @@
+# Attivato dallo script quando è presente secrets/sql-ca.pem.
+services:
+  api:
+    environment:
+      SSL_CERT_FILE: /run/secrets/sql_ca
+    secrets:
+      - sql_ca
+secrets:
+  sql_ca:
+    file: ${LITRA_HOME:-/opt/docker/litra}/secrets/sql-ca.pem
