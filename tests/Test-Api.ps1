@@ -17,7 +17,7 @@ $server = "(localdb)\$name"
 $folder = Join-Path ([IO.Path]::GetTempPath()) $name
 $dataPath = Join-Path $folder "$name.mdf"
 $logPath = Join-Path $folder "$name.ldf"
-$adminEmail = 'admin@example.test'
+$adminUsername = 'admin.litra'
 $adminPassword = 'T3!' + [guid]::NewGuid().ToString('N')
 $initialPassword = 'G5!' + [guid]::NewGuid().ToString('N')
 $newPassword = 'D8!' + [guid]::NewGuid().ToString('N')
@@ -119,6 +119,29 @@ try {
     & $sqlcmd -S $server -E -C -d master -b -l 30 -Q $sql
     if ($LASTEXITCODE -ne 0) { throw 'Creazione del database temporaneo fallita.' }
 
+    # Riproduce un client che invia ogni istruzione terminata da un punto e virgola
+    # separatamente. La prima esecuzione ha lasciato tre tabelle nel database.
+    $schema = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../Litra.Api/Sql/Schema.sql')
+    $statements = @($schema.Split(';') | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() + ';' })
+    $partial = @($statements | Where-Object { $_ -match '(?m)^SET |CREATE SCHEMA|CREATE TABLE litra\.(Vehicles|Users|Tanks)\s*\(' })
+    $snapshot = @"
+SELECT object_id INTO #Originali FROM sys.tables WHERE schema_id = SCHEMA_ID(N'litra');
+IF (SELECT COUNT(*) FROM #Originali) <> 3 THROW 51000, 'Configurazione parziale inattesa.', 1;
+"@
+    $verify = @"
+IF EXISTS (SELECT object_id FROM #Originali EXCEPT SELECT object_id FROM sys.tables)
+    THROW 51001, 'Una tabella esistente è stata sostituita.', 1;
+IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'litra')) <> 6
+    THROW 51002, 'Tabelle mancanti.', 1;
+IF (SELECT COUNT(*) FROM sys.indexes WHERE object_id IN (OBJECT_ID('litra.Sessions'),OBJECT_ID('litra.Movements'))
+    AND name IN ('IX_Sessions_User','IX_OneCorrection','IX_TankHistory','IX_VehicleHistory') AND is_disabled=0) <> 4
+    THROW 51003, 'Indici mancanti.', 1;
+"@
+    $batches = $partial + @($snapshot) + $statements + @($verify) + $statements + @($verify)
+    ($batches -join "`nGO`n") + "`nGO`n" | & $sqlcmd -S $server -E -C -d $name -b -l 30
+    if ($LASTEXITCODE -ne 0) { throw 'Installazione dello schema per istruzioni separate fallita.' }
+    Write-Host 'OK  Installazione parziale ripresa e rieseguita, 6 tabelle e 4 indici'
+
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $listener.Start()
     try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
@@ -147,7 +170,7 @@ try {
     foreach ($password in @($adminPassword, $initialPassword)) {
         $init = [Diagnostics.Process]::Start($start)
         try {
-            $init.StandardInput.WriteLine($adminEmail)
+            $init.StandardInput.WriteLine($adminUsername)
             $init.StandardInput.WriteLine($password)
             $init.StandardInput.Close()
             if (!$init.WaitForExit(60000)) { $init.Kill(); throw 'Timeout di inizializzazione.' }
@@ -162,10 +185,30 @@ try {
     Write-Host 'OK  SQL Server LocalDB e API su loopback'
 
     Invoke-LitraApi GET home -Expected 401
-    Invoke-LitraApi POST login -Payload @{email=$adminEmail;password=$initialPassword} -Expected 401
-    $session = Invoke-LitraApi POST login -Payload @{email=$adminEmail;password=$adminPassword}
+    Invoke-LitraApi POST login -Payload @{username=$adminUsername;password=$initialPassword} -Expected 401
+    $session = Invoke-LitraApi POST login -Payload @{username=$adminUsername;password=$adminPassword}
     $admin = $session.token
     Assert-LitraTest ($session.user.isAdmin -and !$session.user.mustChangePassword) 'Primo amministratore.'
+    Assert-LitraTest ($session.user.username -ceq $adminUsername) 'Username amministratore.'
+    Invoke-LitraApi POST logout $admin | Out-Null
+
+    # Solo nel database LocalDB appena creato. Simula un amministratore della versione 1.1.
+    & $sqlcmd -S $server -E -C -d $name -b -Q "UPDATE litra.Users SET Email=N'admin@example.test' WHERE IsAdmin=1"
+    if ($LASTEXITCODE -ne 0) { throw 'Preparazione account della versione 1.1 fallita.' }
+    $legacy = Invoke-LitraApi POST login -Payload @{email='admin@example.test';password=$adminPassword}
+    Assert-LitraTest ($legacy.user.email -ceq 'admin@example.test') 'Compatibilità con il vecchio APK.'
+    $adminEdit = @{name=$legacy.user.name;username=$legacy.user.username;isActive=$true;isAdmin=$true}
+    $adminPath = "users/$($legacy.user.id)"
+    Invoke-LitraApi PUT $adminPath $legacy.token $adminEdit | Out-Null
+    $adminEdit.username = 'altro@example.test'
+    Invoke-LitraApi PUT $adminPath $legacy.token $adminEdit 400
+    $adminEdit.username = '  Admin.Litra  '
+    Invoke-LitraApi PUT $adminPath $legacy.token $adminEdit | Out-Null
+    Invoke-LitraApi POST logout $legacy.token | Out-Null
+    Invoke-LitraApi POST login -Payload @{username='admin@example.test';password=$adminPassword} -Expected 401
+    $session = Invoke-LitraApi POST login -Payload @{username=' ADMIN.LITRA ';password=$adminPassword}
+    Assert-LitraTest ($session.user.id -eq $legacy.user.id -and $session.user.username -ceq $adminUsername) 'Rinomina dello stesso account.'
+    $admin = $session.token
     $dashboard = Invoke-LitraApi GET home $admin
     Assert-LitraTest ($dashboard.tanks.Count -eq 0) 'Il DB di test non deve avere serbatoi precaricati.'
     Invoke-LitraApi POST tanks $admin @{name='Senza livello';location='Milano';capacity=100} 400
@@ -186,16 +229,23 @@ try {
     $car = ($dashboard.vehicles | Where-Object plate -EQ 'AA100AA').id
     $otherCar = ($dashboard.vehicles | Where-Object plate -EQ 'BB200BB').id
     $user = @{
-        name='Mario Rossi';email='mario@example.test';password=$initialPassword;vehicleId=$car
+        name='Mario Rossi';username='mario.rossi';password=$initialPassword;vehicleId=$car
         isActive=$true;isAdmin=$false;canWithdraw=$true;canDeposit=$false;canCorrect=$false
         canViewAll=$false;canViewStatistics=$false
     }
+    foreach ($badName in @('ab', 'a b', '-mario', 'mario@example.test', ('a' * 33))) {
+        $badUser = $user.Clone()
+        $badUser.username = $badName
+        Invoke-LitraApi POST users $admin $badUser 400
+    }
     Invoke-LitraApi POST users $admin $user | Out-Null
-    Invoke-LitraApi POST users $admin $user $invalid
+    $duplicate = $user.Clone()
+    $duplicate.username = ' Mario.ROSSI '
+    Invoke-LitraApi POST users $admin $duplicate 409
     $users = @(Invoke-LitraApi GET users $admin)
     Assert-LitraTest ($users.Count -eq 2) 'Utente duplicato.'
-    $driverId = ($users | Where-Object email -EQ $user.email).id
-    $login = @{email=$user.email;password=$initialPassword}
+    $driverId = ($users | Where-Object username -EQ $user.username).id
+    $login = @{username=$user.username;password=$initialPassword}
     $first = Invoke-LitraApi POST login -Payload $login
     Assert-LitraTest $first.user.mustChangePassword 'Cambio password obbligatorio per il dipendente.'
     Invoke-LitraApi GET home $first.token -Expected 403
@@ -317,9 +367,9 @@ try {
     $start.Environment['ASPNETCORE_ENVIRONMENT'] = 'Production'
     $start.Environment['DOTNET_ENVIRONMENT'] = 'Production'
     $start.Environment['Database__Initialize'] = 'false'
-    $null = $start.Environment.Remove('Bootstrap__Email')
+    $null = $start.Environment.Remove('Bootstrap__Username')
     $null = $start.Environment.Remove('Bootstrap__Password')
-    $adminLogin = @{ email = $adminEmail; password = $adminPassword }
+    $adminLogin = @{ username = $adminUsername; password = $adminPassword }
     foreach ($case in @(
         @{ networks = ''; status = 400 }
         @{ networks = '10.0.1.0/24'; status = 403 }

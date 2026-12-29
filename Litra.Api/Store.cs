@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using Dapper;
 using Litra.Contracts;
 using Microsoft.Data.SqlClient;
@@ -17,7 +16,7 @@ public sealed partial class Store(string connectionString) : IAsyncDisposable
     private UserDto _user = null!;
     private byte[] _session = [];
     private const string UserFields = """
-        u.Id, u.Name, u.Email, u.IsActive, u.IsAdmin, u.CanWithdraw, u.CanDeposit,
+        u.Id, u.Name, u.Email AS Username, u.IsActive, u.IsAdmin, u.CanWithdraw, u.CanDeposit,
         u.CanCorrect, u.CanViewAll, u.CanViewStatistics, u.VehicleId, u.MustChangePassword
         """;
 
@@ -63,14 +62,15 @@ public sealed partial class Store(string connectionString) : IAsyncDisposable
         bool firstUser = await _sql.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM litra.Users", transaction: _tx) == 0;
         if (firstUser)
         {
-            var email = config["Bootstrap:Email"];
+            var username = config["Bootstrap:Username"] ?? config["Bootstrap:Email"];
             var password = config["Bootstrap:Password"];
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
                 throw new InvalidOperationException("Primo avvio. Esegui lo script di installazione per creare l’amministratore.");
+            if (!Usernames.IsValid(username)) throw new ApiError(Usernames.Hint);
             var id = await _sql.ExecuteScalarAsync<int>("""
                 INSERT INTO litra.Users (Name, Email, PasswordHash, IsActive, IsAdmin)
-                OUTPUT inserted.Id VALUES (@name, @email, @hash, 1, 1)
-                """, new { name = Text(config["Bootstrap:Name"] ?? "Amministratore", "Nome", 100), email = Email(email), hash = HashPassword(password) }, _tx);
+                OUTPUT inserted.Id VALUES (@name, @username, @hash, 1, 1)
+                """, new { name = Text(config["Bootstrap:Name"] ?? "Amministratore", "Nome", 100), username = Usernames.Normalize(username), hash = HashPassword(password) }, _tx);
             await _sql.ExecuteAsync("INSERT INTO litra.Audit (ActorId,EventName,EntityId) VALUES (@id,'bootstrap',@id)", new { id }, _tx);
         }
         await CommitAsync();
@@ -97,14 +97,6 @@ public sealed partial class Store(string connectionString) : IAsyncDisposable
         if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > length)
             throw new ApiError($"{field} obbligatorio, massimo {length} caratteri.");
         return text.Trim();
-    }
-
-    private static string Email(string? value)
-    {
-        var email = Text(value, "Email", 200).ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
-            throw new ApiError("Indirizzo email non valido.");
-        return email;
     }
 
     private static void Quantity(decimal liters, bool allowZero = false)

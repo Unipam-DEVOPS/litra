@@ -162,7 +162,7 @@ public partial class MainPage : ContentPage
         FullName.Text = user.Name;
         Initials.Text = string.Concat(user.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Take(2).Select(word => char.ToUpper(word[0], Italian)));
-        Email.Text = user.Email;
+        Username.Text = user.Username;
         Role.Text = user.IsAdmin ? "Amministratore" : "Operatore";
         var vehicle = data.Vehicles.FirstOrDefault(v => v.Id == user.VehicleId);
         AssignedVehicle.Text = vehicle is null ? "Nessun veicolo assegnato"

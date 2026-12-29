@@ -14,13 +14,7 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var loading = new ContentPage
-        {
-            BackgroundColor = Color.FromArgb("#FAF8F6"),
-            Content = new ActivityIndicator { Color = Color.FromArgb("#845763"), IsRunning = true,
-                VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Center }
-        };
-        var window = new Window(loading);
+        var window = new Window();
         void Login(string message) => window.Page = new LoginPage(_api, Open, message);
         void Open(bool temporary)
         {
@@ -29,12 +23,18 @@ public partial class App : Application
         }
         _api.SignedOut += Login;
         window.Destroying += (_, _) => _api.SignedOut -= Login;
-        loading.Loaded += async (_, _) =>
+        window.Stopped += (_, _) =>
         {
-            var user = await _api.RestoreAsync();
-            if (user is null) Login("");
-            else Open(user.MustChangePassword);
+            if (window.Page is LoginPage page)
+                page.OnBackground();
+            else if (SessionVault.HasSession)
+            {
+                _api.Lock();
+                Login("");
+            }
         };
+        // Nessun ripristino automatico della sessione salvata.
+        Login("");
         return window;
     }
 }

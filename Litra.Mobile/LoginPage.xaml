@@ -29,20 +29,27 @@
     </ContentPage.Resources>
     <ScrollView>
         <VerticalStackLayout x:Name="Form" VerticalOptions="Center" MaximumWidthRequest="490" Padding="26,34" Spacing="8">
-            <HorizontalStackLayout Spacing="12" Margin="0,0,0,24">
+            <HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Margin="0,0,0,24">
                 <Path WidthRequest="42" HeightRequest="55" Aspect="Uniform"
                       Fill="{StaticResource PrimaryBrush}" VerticalOptions="Center"
                       Data="M 13 0 C 10 5 1 14 0 20 C 5 17 10 20 14 21 C 19 23 23 21 26 18 C 24 11 17 5 13 0 Z M 0 22 C 6 19 10 22 14 23 C 19 25 23 23 26 20 C 26 38 0 38 0 22 Z" />
                 <Label Text="Litra" TextColor="{StaticResource TextPrimary}" FontSize="46" FontAttributes="Bold"
                        VerticalOptions="Center"/>
             </HorizontalStackLayout>
-            <Label Text="Accedi al registro" TextColor="{StaticResource TextPrimary}" FontSize="26"
-                   FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1"/>
-            <Label Text="Collegati alla rete aziendale e usa le credenziali di Litra." FontSize="15" TextColor="#65545D"/>
-            <Label Text="Email" Style="{StaticResource Caption}"/>
+            <Label Text="Accedi al registro"
+                   TextColor="{StaticResource TextPrimary}"
+                   FontSize="26"
+                   FontAttributes="Bold"
+                   HorizontalTextAlignment="Center"
+                   SemanticProperties.HeadingLevel="Level1"
+                   VerticalOptions="Center"/>
+            <Button x:Name="Unlock" AutomationId="BiometricUnlock" IsVisible="False"
+                    Text="Accedi con biometria" Clicked="OnUnlock" MinimumHeightRequest="52"
+                    Margin="0,6,0,4" BackgroundColor="#D8F7E7" TextColor="#26372E" CornerRadius="18"/>
+            <Label Text="Username" Style="{StaticResource Caption}"/>
             <Border Style="{StaticResource Field}">
-                <Entry x:Name="Email" AutomationId="LoginEmail" Placeholder="nome@azienda.it" Keyboard="Email"
-                       ReturnType="Next" MaxLength="200" SemanticProperties.Description="Email aziendale"/>
+                <Entry x:Name="Username" AutomationId="LoginUsername" Placeholder="es. mario.rossi" Keyboard="Plain"
+                       ReturnType="Next" MaxLength="200" SemanticProperties.Description="Username"/>
             </Border>
             <Label Text="Password" Style="{StaticResource Caption}"/>
             <Border Style="{StaticResource Field}" Padding="14,2,4,2">
@@ -53,14 +60,21 @@
                             Padding="12,0" TextColor="{StaticResource Primary}" FontSize="14" Clicked="OnReveal"/>
                 </Grid>
             </Border>
+            <Grid x:Name="Offer" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,6,0,0">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                    <Label Text="Attiva accesso biometrico" Style="{StaticResource Caption}"/>
+                    <Label Text="Solo su telefono personale. Vale fino alla scadenza della sessione."
+                           FontSize="13" TextColor="#65545D"/>
+                </VerticalStackLayout>
+                <Switch x:Name="Remember" Grid.Column="1" IsToggled="False" OnColor="{StaticResource Primary}"
+                        SemanticProperties.Description="Attiva accesso biometrico su questo telefono"/>
+            </Grid>
             <Label x:Name="Message" TextColor="#852643" FontSize="14" Margin="0,6" IsVisible="False"/>
             <Grid Margin="0,12,0,0">
                 <Button x:Name="Submit" Text="Accedi" AutomationId="SignIn" Clicked="OnLogin" HeightRequest="56"
                         FontSize="17" BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="19"/>
                 <ActivityIndicator x:Name="Busy" Color="White" HorizontalOptions="Center" InputTransparent="True"/>
             </Grid>
-            <Label Text="Rete interna · Connessione HTTP non cifrata" Margin="0,6,0,0"
-                   FontSize="13" TextColor="#65545D" HorizontalTextAlignment="Center"/>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

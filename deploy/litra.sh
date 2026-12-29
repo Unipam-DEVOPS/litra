@@ -42,7 +42,7 @@ compose=(docker compose --project-name litra-prod --env-file "$config" -f docker
 if [[ -s "$LITRA_HOME/secrets/sql-ca.pem" ]]; then compose+=(-f deploy/compose.ca.yml); fi
 previous=""
 if [[ -s "$state" ]]; then previous=$(cat "$state"); fi
-export LITRA_VERSION=${2:-${previous:-1.1.0}}
+export LITRA_VERSION=${2:-${previous:-1.2.0}}
 [[ "$LITRA_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$ ]] || { echo 'Versione non valida.' >&2; exit 2; }
 "${compose[@]}" config --quiet
 case "$action" in
@@ -63,14 +63,14 @@ case "$action" in
     exit 2 ;;
 esac
 if [[ "$action" == init ]]; then
-  read -r -p 'Email del primo amministratore: ' email
+  read -r -p 'Username del primo amministratore: ' username
   read -r -s -p 'Password di Litra (12-128 caratteri): ' admin
   printf '\n'
   read -r -s -p 'Ripeti la password: ' confirmation
   printf '\n'
-  [[ -n "$email" && -n "$admin" && "$admin" == "$confirmation" ]] || { echo 'Credenziali incomplete o differenti.' >&2; exit 2; }
-  printf '%s\n%s\n' "$email" "$admin" | "${compose[@]}" run --rm --no-deps -T --pull never api --bootstrap-admin
-  unset admin confirmation email
+  [[ -n "$username" && -n "$admin" && "$admin" == "$confirmation" ]] || { echo 'Credenziali incomplete o differenti.' >&2; exit 2; }
+  printf '%s\n%s\n' "$username" "$admin" | "${compose[@]}" run --rm --no-deps -T --pull never api --bootstrap-admin
+  unset admin confirmation username
 fi
 start_service() {
   "${compose[@]}" up -d --no-build --pull never --force-recreate --wait --wait-timeout 120 api

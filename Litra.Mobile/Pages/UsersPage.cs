@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using Litra.Contracts;
 
 namespace Litra.Mobile.Pages;
@@ -6,7 +5,7 @@ namespace Litra.Mobile.Pages;
 public sealed class UsersPage : FormPage
 {
     private readonly Dashboard data;
-    private readonly Entry search = Input("Nome o email", 200);
+    private readonly Entry search = Input("Nome o username", 200);
     private readonly VerticalStackLayout rows = new() { Spacing = 12 };
     private UserDto[] users = [];
 
@@ -34,14 +33,14 @@ public sealed class UsersPage : FormPage
         rows.Clear();
         var term = search.Text?.Trim() ?? "";
         var visible = users.Where(u => u.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || u.Email.Contains(term, StringComparison.OrdinalIgnoreCase));
+            || u.Username.Contains(term, StringComparison.OrdinalIgnoreCase));
         foreach (var user in visible.OrderByDescending(u => u.IsActive).ThenBy(u => u.Name))
         {
             var role = user.IsAdmin ? "Amministratore" : "Dipendente";
             var vehicle = data.Vehicles.FirstOrDefault(v => v.Id == user.VehicleId);
             var summary = Stack(7,
                 Row(Text(user.Name, 18, bold: true), Status(user.IsActive)),
-                Caption(user.Email), Text($"{role} · {vehicle?.Plate ?? "Nessun veicolo"}", 14));
+                Caption(user.Username), Text($"{role} · {vehicle?.Plate ?? "Nessun veicolo"}", 14));
             if (user.MustChangePassword)
                 summary.Add(Text("Cambio password al prossimo accesso", 13, Plum, true));
             summary.Add(ActionButton("Gestisci utente", () => OpenAsync(user), secondary: true));
@@ -57,7 +56,7 @@ internal sealed class EditUserPage : FormPage
     private readonly bool isSelf;
     private readonly VehicleDto[] vehicles;
     private readonly Entry name;
-    private readonly Entry email;
+    private readonly Entry username;
     private readonly Picker vehicle;
     private readonly Entry password = Input("Almeno 12 caratteri", 128, password: true);
     private readonly Entry confirm = Input("Ripeti la password", 128, password: true);
@@ -69,7 +68,7 @@ internal sealed class EditUserPage : FormPage
         this.user = user;
         isSelf = user?.Id == data.User.Id;
         name = Input("Nome e cognome", 100, user?.Name);
-        email = Input("nome@azienda.it", 200, user?.Email, Keyboard.Email);
+        username = Input("mario.rossi", user?.Username.Contains('@') == true ? 200 : Usernames.MaxLength, user?.Username);
         active = Toggle(user?.IsActive ?? true);
         admin = Toggle(user?.IsAdmin ?? false);
         withdraw = Toggle(user?.CanWithdraw ?? false);
@@ -81,7 +80,10 @@ internal sealed class EditUserPage : FormPage
         vehicle = Choice("Veicolo", vehicles.Select(VehicleLabel).Prepend("Nessun veicolo assegnato"),
             Array.FindIndex(vehicles, v => v.Id == user?.VehicleId) + 1);
         Body.Add(Field("Nome e cognome", name));
-        Body.Add(Field("Email di accesso", email));
+        Body.Add(Field("Username", username));
+        Body.Add(Caption(user?.Username.Contains('@') == true
+            ? "Puoi mantenere l’indirizzo attuale o sostituirlo con uno username. Dopo il cambio usa il nuovo nome per accedere."
+            : Usernames.Hint));
         Body.Add(Field("Veicolo abituale", vehicle));
         if (user is null)
         {
@@ -117,17 +119,18 @@ internal sealed class EditUserPage : FormPage
     private async Task SaveAsync()
     {
         string fullName = Required(name, "Nome e cognome");
-        string address = Required(email, "Email di accesso");
-        if (!MailAddress.TryCreate(address, out var mailbox) || !string.Equals(mailbox.Address, address, StringComparison.OrdinalIgnoreCase))
-            throw new FormError("Inserisci un indirizzo email valido.");
+        string identifier = Required(username, "Username");
+        if (!Usernames.IsValid(identifier) && !Usernames.IsUnchangedEmail(identifier, user?.Username))
+            throw new FormError(Usernames.Hint);
+        string login = Usernames.Normalize(identifier);
 
-        var input = new SaveUser(fullName, address, isSelf || active.IsToggled, isSelf || admin.IsToggled,
+        var input = new SaveUser(fullName, login, isSelf || active.IsToggled, isSelf || admin.IsToggled,
             withdraw.IsToggled, deposit.IsToggled, correct.IsToggled, viewAll.IsToggled, stats.IsToggled,
             vehicle.SelectedIndex <= 0 ? null : vehicles[vehicle.SelectedIndex - 1].Id,
             user is null ? Password(password, confirm) : null);
         if (input.IsAdmin && user?.IsAdmin != true &&
             !await DisplayAlertAsync("Abilitare l’amministrazione?",
-                $"{address} potrà gestire gli utenti, i serbatoi e tutti i movimenti.", "Abilita", "Annulla")) return;
+                $"{login} potrà gestire gli utenti, i serbatoi e tutti i movimenti.", "Abilita", "Annulla")) return;
         if (!input.IsActive && user?.IsActive == true &&
             !await DisplayAlertAsync("Disattivare l’account?", $"{fullName} perderà l’accesso a Litra.", "Disattiva", "Annulla")) return;
         await Api.SaveUserAsync(user?.Id, input);
@@ -145,7 +148,7 @@ internal sealed class ResetPasswordPage : FormPage
     public ResetPasswordPage(ApiClient api, UserDto user) : base(api, "Reimposta password")
     {
         this.user = user;
-        Body.Add(Panel(Stack(4, Section(user.Name), Caption(user.Email))));
+        Body.Add(Panel(Stack(4, Section(user.Name), Caption(user.Username))));
         Body.Add(Caption("L’utente dovrà accedere con la password temporanea e sceglierne una nuova."));
         Body.Add(Field("Password temporanea", password));
         Body.Add(Field("Conferma password", confirm));

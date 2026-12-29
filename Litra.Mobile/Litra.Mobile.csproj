@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net10.0-android</TargetFramework>
+		<!-- Un solo workload per macchina. Per cambiare target usa -p:LitraPlatform=ios o android. -->
+		<LitraPlatform Condition="'$(LitraPlatform)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">ios</LitraPlatform>
+		<LitraPlatform Condition="'$(LitraPlatform)' == ''">android</LitraPlatform>
+		<TargetFramework Condition="'$(LitraPlatform)' == 'android'">net10.0-android</TargetFramework>
+		<TargetFramework Condition="'$(LitraPlatform)' == 'ios'">net10.0-ios</TargetFramework>
 
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Litra.Mobile</RootNamespace>
@@ -25,13 +29,14 @@
 		<ApplicationId>it.litra.mobile</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>2</ApplicationVersion>
+		<ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+		<ApplicationVersion>3</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
 
-		<SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -58,4 +63,7 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 	</ItemGroup>
 
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.29" />
+	</ItemGroup>
 </Project>

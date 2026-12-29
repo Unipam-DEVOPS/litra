@@ -25,13 +25,15 @@ public sealed partial class Store
 
     public async Task<Session> SignInAsync(LoginRequest input)
     {
-        var denied = new ApiError("Email o password errata, account sospeso o accesso temporaneamente bloccato.", 401);
-        if (string.IsNullOrWhiteSpace(input.Email) || input.Email.Length > 200 ||
+        var denied = new ApiError("Username o password errati, account sospeso o accesso temporaneamente bloccato.", 401);
+        var identifier = input.Username ?? input.Email;
+        if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 200 ||
+            (!identifier.Contains('@') && !Usernames.IsValid(identifier)) ||
             string.IsNullOrEmpty(input.Password) || input.Password.Length > 128) throw denied;
         await BeginAsync();
         var login = await _sql.QuerySingleOrDefaultAsync<Credentials>(
-            "SELECT Id, PasswordHash, IsActive, LockedUntil FROM litra.Users WHERE Email=@email",
-            new { email = input.Email.Trim().ToLowerInvariant() }, _tx);
+            "SELECT Id, PasswordHash, IsActive, LockedUntil FROM litra.Users WHERE Email=@username",
+            new { username = Usernames.Normalize(identifier) }, _tx);
         var now = DateTimeOffset.UtcNow;
         var verified = Passwords.VerifyHashedPassword("", login?.PasswordHash ?? DummyHash, input.Password);
         if (login is not { IsActive: true } || login.LockedUntil > now) throw denied;
@@ -122,9 +124,24 @@ public sealed partial class Store
             throw new ApiError("Non puoi disattivare il tuo account o rimuovere i tuoi diritti di amministratore.");
         if (input.VehicleId is int vehicleId && !await VehicleActiveAsync(vehicleId))
             throw new ApiError("Seleziona un veicolo attivo.");
+        // La colonna univoca Email conserva gli identificativi della versione 1.1.
+        var identifier = input.Username ?? input.Email;
+        if (!Usernames.IsValid(identifier))
+        {
+            if (id is null || identifier is not { Length: <= 200 } || !identifier.Contains('@'))
+                throw new ApiError(Usernames.Hint);
+            var previous = await _sql.QuerySingleOrDefaultAsync<string>(
+                "SELECT Email FROM litra.Users WHERE Id=@id", new { id }, _tx);
+            if (!Usernames.IsUnchangedEmail(identifier, previous)) throw new ApiError(Usernames.Hint);
+        }
+        var username = Usernames.Normalize(identifier);
+        var owner = await _sql.QuerySingleOrDefaultAsync<int?>(
+            "SELECT Id FROM litra.Users WHERE Email=@username", new { username }, _tx);
+        if (owner.HasValue && owner != id) throw new ApiError("Username già in uso.", 409);
+
         var values = new
         {
-            id, Name = Text(input.Name,"Nome",100), Email = Email(input.Email), input.VehicleId,
+            id, Name = Text(input.Name,"Nome",100), Username = username, input.VehicleId,
             input.IsActive,input.IsAdmin,input.CanWithdraw,input.CanDeposit,input.CanCorrect,
             input.CanViewAll,input.CanViewStatistics
         };
@@ -135,7 +152,7 @@ public sealed partial class Store
             id = await _sql.ExecuteScalarAsync<int>("""
                 INSERT INTO litra.Users(Name, Email, PasswordHash, IsActive, IsAdmin,
                   CanWithdraw, CanDeposit, CanCorrect, CanViewAll, CanViewStatistics, VehicleId, MustChangePassword)
-                OUTPUT inserted.Id VALUES (@Name,@Email,@hash,@IsActive,@IsAdmin,
+                OUTPUT inserted.Id VALUES (@Name,@Username,@hash,@IsActive,@IsAdmin,
                   @CanWithdraw,@CanDeposit,@CanCorrect,@CanViewAll,@CanViewStatistics,@VehicleId,1)
                 """, args, _tx);
             await AuditAsync("create-user", id.Value);
@@ -144,7 +161,7 @@ public sealed partial class Store
         {
             if (!string.IsNullOrEmpty(input.Password)) throw new ApiError("Usa il ripristino password dedicato.");
             Exists(await _sql.ExecuteAsync("""
-                UPDATE litra.Users SET Name=@Name, Email=@Email, IsActive=@IsActive, IsAdmin=@IsAdmin,
+                UPDATE litra.Users SET Name=@Name, Email=@Username, IsActive=@IsActive, IsAdmin=@IsAdmin,
                   CanWithdraw=@CanWithdraw, CanDeposit=@CanDeposit, CanCorrect=@CanCorrect,
                   CanViewAll=@CanViewAll, CanViewStatistics=@CanViewStatistics, VehicleId=@VehicleId
                 WHERE Id=@id

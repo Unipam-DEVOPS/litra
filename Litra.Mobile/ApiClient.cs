@@ -8,7 +8,8 @@ using Litra.Contracts;
 
 namespace Litra.Mobile;
 
-internal sealed record SavedSession(string Server, Session Session);
+// Il server verifica sempre il token dopo lo sblocco. Ruoli e permessi arrivano dalla rete.
+internal sealed record SavedSession(string Server, string Token, DateTimeOffset ExpiresAt, int UserId);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SavedSession))]
@@ -29,7 +30,6 @@ internal partial class Wire : JsonSerializerContext;
 
 public sealed class ApiClient
 {
-    private const string SessionKey = "litra.session.v1";
     internal const string CompanyServer = "http://10.0.1.42:8181";
     private static readonly HttpClient Http = new(new HttpClientHandler
         { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
@@ -38,54 +38,77 @@ public sealed class ApiClient
         Timeout = TimeSpan.FromSeconds(25),
         MaxResponseContentBufferSize = 4 * 1024 * 1024
     };
-    private SavedSession? _login;
+    private Session? _login;
     public event Action<string>? SignedOut;
 
-    public async Task<UserDto?> RestoreAsync()
+    public ApiClient()
     {
-        try
-        {
-            var json = await SecureStorage.Default.GetAsync(SessionKey);
-            var saved = json is null ? null : JsonSerializer.Deserialize(json,Wire.Default.SavedSession);
-            if (saved != null && saved.Session.ExpiresAt > DateTimeOffset.UtcNow && saved.Server == CompanyServer)
-            {
-                _login = saved;
-                return saved.Session.User;
-            }
-        }
-        catch (Exception) { /* A device restore can invalidate the platform encryption key. */ }
-        ClearSession();
-        return null;
+        // La versione 1.1 effettuava il rientro automatico senza verifica biometrica.
+        // Il primo accesso dopo l'aggiornamento deve sempre chiedere la password.
+        try { SecureStorage.Default.Remove("litra.session.v1"); }
+        catch (Exception) { /* La vecchia sessione non viene mai letta. */ }
     }
 
-    public async Task<UserDto> SignInAsync(string email, string password)
+    public async Task<UserDto> SignInAsync(string username, string password)
     {
-        var body = JsonContent.Create(new LoginRequest(email.Trim(),password),Wire.Default.LoginRequest);
-        using var response = await SendAsync(HttpMethod.Post,"login",body);
-        var session = await ReadAsync(response,Wire.Default.Session);
-        if (session.User == null || string.IsNullOrEmpty(session.Token) || session.ExpiresAt<=DateTimeOffset.UtcNow)
-            throw new InvalidOperationException("La risposta del server non è valida. Controlla l’indirizzo e l’ora del telefono.");
-        var saved = new SavedSession(CompanyServer,session);
-        try { await SecureStorage.Default.SetAsync(SessionKey,JsonSerializer.Serialize(saved,Wire.Default.SavedSession)); }
-        catch (Exception)
-        {
-            ClearSession();
-            throw new InvalidOperationException("Archivio protetto non disponibile. Controlla le impostazioni del telefono.");
-        }
-        _login = saved;
+        var body = JsonContent.Create(new LoginRequest(username.Trim(), password), Wire.Default.LoginRequest);
+        using var response = await SendAsync(HttpMethod.Post, "login", body);
+        var session = await ReadAsync(response, Wire.Default.Session);
+        if (session.User is null || string.IsNullOrEmpty(session.User.Username) ||
+            string.IsNullOrEmpty(session.Token) || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            throw new InvalidOperationException("Verifica la versione dell’API Litra e l’ora del telefono.");
+
+        // Sostituisci l'eventuale accesso del dipendente precedente solo dopo un login valido.
+        ClearSession();
+        _login = session;
         return session.User;
     }
 
+    public async Task EnableBiometricsAsync()
+    {
+        var active = _login;
+        if (active is null || active.User.MustChangePassword || active.ExpiresAt <= DateTimeOffset.UtcNow)
+            throw new InvalidOperationException("Accedi prima con la password definitiva.");
+        var saved = new SavedSession(CompanyServer, active.Token, active.ExpiresAt, active.User.Id);
+        await SessionVault.SaveAsync(JsonSerializer.Serialize(saved, Wire.Default.SavedSession));
+    }
+
+    public async Task<UserDto> UnlockAsync()
+    {
+        var json = await SessionVault.UnlockAsync();
+        SavedSession? saved;
+        try { saved = JsonSerializer.Deserialize(json, Wire.Default.SavedSession); }
+        catch (JsonException) { saved = null; }
+        if (saved is null || saved.Server != CompanyServer || saved.Token is not { Length: 43 }
+            || saved.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            SessionVault.Clear();
+            throw new InvalidOperationException("Sessione scaduta. Accedi con username e password.");
+        }
+
+        // La biometria apre la chiave locale. Solo l'API può confermare la sessione.
+        using var response = await SendAsync(HttpMethod.Get, "home", unlockToken: saved.Token);
+        var user = (await ReadAsync(response, Wire.Default.Dashboard)).User;
+        if (user is null || !user.IsActive || user.Id != saved.UserId || user.MustChangePassword)
+        {
+            SessionVault.Clear();
+            throw new InvalidOperationException("Accedi con username e password.");
+        }
+        _login = new Session(saved.Token, saved.ExpiresAt, user);
+        return user;
+    }
+
+    // Blocco locale al passaggio in background. Il logout elimina anche la chiave.
+    internal void Lock() => _login = null;
+
     private void ClearSession()
     {
-        _login = null;
-        try { SecureStorage.Default.Remove(SessionKey); }
-        catch (Exception) { /* A lost key cannot be reused. */ }
+        Lock();
+        SessionVault.Clear();
     }
 
     private void EndSession(string message)
     {
-        if (_login == null) return;
         ClearSession();
         MainThread.BeginInvokeOnMainThread(() => SignedOut?.Invoke(message));
     }
@@ -98,15 +121,17 @@ public sealed class ApiClient
         EndSession(message);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? body=null)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? body=null, string? unlockToken=null)
     {
         var current = _login;
         bool login = path == "login";
-        if (!login && current is null) throw new InvalidOperationException("Accedi di nuovo.");
+        if (unlockToken is not null && (path != "home" || method != HttpMethod.Get))
+            throw new InvalidOperationException("Percorso di sblocco non valido.");
+        if (!login && current is null && unlockToken is null) throw new InvalidOperationException("Accedi di nuovo.");
         var target = new Uri(Http.BaseAddress!, path);
         if (!Http.BaseAddress!.IsBaseOf(target)) throw new InvalidOperationException("Destinazione non consentita.");
         using var request = new HttpRequestMessage(method, target) { Content = body };
-        if (!login) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",current!.Session.Token);
+        if (!login) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",unlockToken ?? current!.Token);
         HttpResponseMessage response;
         try { response = await Http.SendAsync(request); }
         catch (OperationCanceledException)
@@ -120,12 +145,19 @@ public sealed class ApiClient
         if (response.IsSuccessStatusCode) return response;
         using (response)
         {
-            if (response.StatusCode==HttpStatusCode.Unauthorized && !login && current==_login)
-                EndSession("Sessione scaduta o revocata. Accedi nuovamente.");
+            if (response.StatusCode == HttpStatusCode.Unauthorized && !login)
+            {
+                if (unlockToken is not null)
+                {
+                    SessionVault.Clear();
+                    throw new InvalidOperationException("Sessione scaduta o revocata. Accedi con la password.");
+                }
+                if (current == _login) EndSession("Sessione scaduta o revocata. Accedi nuovamente.");
+            }
             var message = response.StatusCode switch
             {
                 HttpStatusCode.TooManyRequests => "Troppi tentativi. Attendi un minuto e riprova.",
-                HttpStatusCode.Unauthorized => "Accesso non riuscito. Controlla email e password.",
+                HttpStatusCode.Unauthorized => "Accesso non riuscito. Controlla username e password.",
                 HttpStatusCode.Forbidden => "Operazione non autorizzata.",
                 _ => $"Richiesta non riuscita (HTTP {(int)response.StatusCode})."
             };

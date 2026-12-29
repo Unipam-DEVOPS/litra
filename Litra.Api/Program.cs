@@ -26,7 +26,7 @@ if (bootstrap)
 {
     if (!Console.IsInputRedirected)
         throw new InvalidOperationException("Usa lo script di installazione per inserire le credenziali.");
-    builder.Configuration["Bootstrap:Email"] = Console.ReadLine();
+    builder.Configuration["Bootstrap:Username"] = Console.ReadLine();
     builder.Configuration["Bootstrap:Password"] = Console.ReadLine();
     await using var db = new Store(sql);
     var created = await db.InitializeAsync(builder.Configuration);

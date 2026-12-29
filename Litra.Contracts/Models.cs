@@ -2,16 +2,29 @@ using System.Text.Json.Serialization;
 
 namespace Litra.Contracts;
 
-public sealed record LoginRequest(string Email, string Password);
+public sealed record LoginRequest(string? Username, string Password)
+{
+    // Compatibilità con l'APK 1.1. Le richieste nuove inviano solo username.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Email { get; init; }
+}
 public sealed record Session(string Token, DateTimeOffset ExpiresAt, UserDto User);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record ResetPasswordRequest(string Password);
-public sealed record UserDto(int Id, string Name, string Email, bool IsActive, bool IsAdmin,
+public sealed record UserDto(int Id, string Name, string Username, bool IsActive, bool IsAdmin,
     bool CanWithdraw, bool CanDeposit, bool CanCorrect, bool CanViewAll, bool CanViewStatistics,
-    int? VehicleId, bool MustChangePassword);
-public sealed record SaveUser(string Name, string Email, [property: JsonRequired] bool IsActive, bool IsAdmin,
+    int? VehicleId, bool MustChangePassword)
+{
+    // L'APK 1.1 legge ancora la proprietà JSON "email".
+    public string Email => Username;
+}
+public sealed record SaveUser(string Name, string? Username, [property: JsonRequired] bool IsActive, bool IsAdmin,
     bool CanWithdraw, bool CanDeposit, bool CanCorrect, bool CanViewAll, bool CanViewStatistics,
-    int? VehicleId, string? Password);
+    int? VehicleId, string? Password)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Email { get; init; }
+}
 
 public sealed record VehicleDto(int Id, string Plate, string Model, bool IsActive,
     int? LastKm, decimal? KmPerLiter);

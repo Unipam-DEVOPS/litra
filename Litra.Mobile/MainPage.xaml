@@ -157,7 +157,7 @@
                             </Grid>
                             <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                 <Label x:Name="FullName" FontAttributes="Bold" FontSize="18"/>
-                                <Label x:Name="Email" Style="{StaticResource SmallText}"/>
+                                <Label x:Name="Username" Style="{StaticResource SmallText}"/>
                                 <Label x:Name="Role" TextColor="{StaticResource Primary}" FontFamily="OpenSansSemibold"/>
                             </VerticalStackLayout>
                         </Grid>
